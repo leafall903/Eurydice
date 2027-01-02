@@ -1186,10 +1186,7 @@ impl RoomScriptWorld<'_> {
                                 .find(|c| c.entity == e)?;
                             Some((e, c.team, c.position))
                         });
-                    Some(match found {
-                        Some((e, team, pos)) => self.ally_entities(config, e, team, pos),
-                        None => Value::Array(Vec::new()),
-                    })
+                    found.map(|(e, team, pos)| self.ally_entities(config, e, team, pos))
                 } else {
                     let bits = (sub.body_filter >> 23) & 31;
                     let own_team = (bits != 0).then(|| bits.trailing_zeros() as u8);
