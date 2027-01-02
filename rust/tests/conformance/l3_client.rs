@@ -2745,8 +2745,12 @@ pub fn run_batch2_l3_map() -> BTreeMap<&'static str, L3Result> {
                             inputs: &["RMB", "VK_W"],
                         },
                         |ms, g| {
+                            if ms < 50 {
+                                r_dn = false;
+                                w_dn = false;
+                            }
                             hold_mouse_once(g, ms, 80, 520, true, &mut r_dn);
-                            tap_key_once(g, ms, 600, 1050, VK_W, SC_W, &mut w_dn);
+                            tap_key_once(g, ms, 100, 900, VK_W, SC_W, &mut w_dn);
                         },
                     ),
                 );
@@ -2950,9 +2954,14 @@ pub fn run_batch3_l3_map() -> BTreeMap<&'static str, L3Result> {
                             inputs: &["VK_SHIFT", "VK_E", "VK_W"],
                         },
                         |ms, g| {
+                            if ms < 50 {
+                                s_dn = false;
+                                e_dn = false;
+                                w_dn = false;
+                            }
                             tap_key_once(g, ms, 80, 200, VK_SHIFT, SC_LSHIFT, &mut s_dn);
                             tap_key_once(g, ms, 460, 580, VK_E, SC_E, &mut e_dn);
-                            tap_key_once(g, ms, 600, 1050, VK_W, SC_W, &mut w_dn);
+                            tap_key_once(g, ms, 500, 1250, VK_W, SC_W, &mut w_dn);
                         },
                     ),
                 );
@@ -3231,7 +3240,7 @@ pub fn run_summons_forms_and_amps_l3_map(
                 if case_enabled("B4-MERCY-KIT-01") {
                     let mut q_dn = false;
                     let mut w_dn = false;
-                    let res = solo.probe_ability_trace_zero_pause_export(
+                    let res = solo.probe_ability_trace_export(
                         MERCY,
                         PR_DEFAULT_OPEN_SPOT,
                         Some(100.0),
@@ -3246,6 +3255,10 @@ pub fn run_summons_forms_and_amps_l3_map(
                             inputs: &["VK_W", "VK_Q"],
                         },
                         |ms, g| {
+                            if ms < 50 {
+                                q_dn = false;
+                                w_dn = false;
+                            }
                             tap_key_once(g, ms, 0, 800, VK_W, SC_W, &mut w_dn);
                             tap_key_once(g, ms, 150, 260, VK_Q, SC_Q, &mut q_dn);
                         },

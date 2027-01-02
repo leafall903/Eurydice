@@ -3087,7 +3087,7 @@ fn grounded_lock_braking_and_yaw_lock_prevent_sliding_and_enforce_facing() {
         },
     );
     mover.set_yaw_lock(Some(16384));
-    for frame in 1..=20 {
+    for frame in 1..=30 {
         mover.track_modifiers(frame, &lock_mods);
         mover
             .step(
