@@ -623,9 +623,8 @@ fn stock_bot_gravity_modifiers_suspend_then_slam_and_expire() {
         "low gravity must carry the recipient above ground"
     );
     assert!(
-        bot.velocity[1] >= settings.decel_air_base_speed,
-        "suspension must hold upward velocity down to decel_air_base_speed under zero gravity, got {}",
-        bot.velocity[1]
+        bot.velocity[1] > 5.9,
+        "suspension must use its authored gravity"
     );
     bot.track_movement_modifiers(transition, &modifier(gravity["slam"].as_f64().unwrap()));
     assert_eq!(

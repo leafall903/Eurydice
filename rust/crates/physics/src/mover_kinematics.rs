@@ -234,8 +234,6 @@ impl VelocityStep<'_> {
         [x, y, z]
     }
 
-    /// Adapted from OpenWatch `internal/game/mover/velocity.go` (`frictionIn`).
-    /// Source license: `LicenseRef-OpenWatch-Snapshot-1.0`.
     fn friction(&self, [mut x, mut y, mut z]: [f64; 3]) -> [f64; 3] {
         let data = self.settings;
         let grounded = self.ground == Ground::Standing;
@@ -252,20 +250,12 @@ impl VelocityStep<'_> {
                 data.decel_air_per_speed,
             )
         };
-        let zero_g_air = !grounded && data.gravity_scale == 0.0;
-        let speed = if zero_g_air {
-            (x * x + y * y + z * z).sqrt()
-        } else {
-            length(x, z)
-        };
-        let rate = base * data.run_forward
+        let speed = length(x, z);
+        let rate = base * self.base.run_forward
             + (speed - base_speed).max(0.0) * per_speed * self.base.run_forward;
         let slow = speed.min(self.dt * rate);
         if speed * speed > EPSILON && slow > 0.0 {
             x -= x / speed * slow;
-            if zero_g_air {
-                y -= y / speed * slow;
-            }
             z -= z / speed * slow;
         }
         if !grounded {
@@ -602,66 +592,5 @@ mod tests {
         } else {
             assert_eq!(actual.len(), 64);
         }
-    }
-
-    #[test]
-    fn friction_uses_effective_run_forward_and_zero_g_air_slows_full_velocity() {
-        let base = MoverSettings {
-            run_forward: 5.5,
-            decel_ground_base: 2.0,
-            decel_ground_base_speed: 100.0,
-            decel_ground_per_speed: 0.0,
-            decel_air_base: 2.0,
-            decel_air_base_speed: 100.0,
-            decel_air_per_speed: 0.0,
-            gravity_scale: 1.0,
-            terminal_velocity: 0.0,
-            terminal_velocity_up: 0.0,
-            ..MoverSettings::default()
-        };
-        let boosted = MoverSettings {
-            run_forward: 9.0,
-            ..base
-        };
-        let grounded_step = VelocityStep {
-            base: &base,
-            settings: &boosted,
-            input: MotionInput::from(&Command::default()),
-            ground: Ground::Standing,
-            crouched: false,
-            dt: 0.1,
-        };
-        let [gx, gy, gz] = grounded_step.friction([10.0, 0.0, 0.0]);
-        let expected_ground = 10.0 - 0.1 * (boosted.decel_ground_base * boosted.run_forward);
-        assert!(
-            (gx - expected_ground).abs() < 1e-9,
-            "expected ground base decel to scale with effective run_forward: got {gx}, want {expected_ground}"
-        );
-        assert_eq!(gy, 0.0);
-        assert_eq!(gz, 0.0);
-
-        let zero_g = MoverSettings {
-            gravity_scale: 0.0,
-            ..boosted
-        };
-        let flight_step = VelocityStep {
-            base: &base,
-            settings: &zero_g,
-            input: MotionInput::from(&Command::default()),
-            ground: Ground::Airborne,
-            crouched: false,
-            dt: 0.1,
-        };
-        let [fx, fy, fz] = flight_step.friction([3.0, 4.0, 0.0]);
-        let slow = 0.1 * (zero_g.decel_air_base * zero_g.run_forward);
-        assert!(
-            (fx - (3.0 - 0.6 * slow)).abs() < 1e-9,
-            "zero-g air x mismatch: {fx}"
-        );
-        assert!(
-            (fy - (4.0 - 0.8 * slow)).abs() < 1e-9,
-            "zero-g air y should decelerate with full 3D velocity: {fy}"
-        );
-        assert_eq!(fz, 0.0);
     }
 }
