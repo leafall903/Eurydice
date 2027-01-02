@@ -847,7 +847,13 @@ impl WorldDelivery {
             }
         }
         if !confirmed_parents.is_empty() {
-            simulation.sync_player_field_deployables(id, &confirmed_parents, body.skin.guid, tick);
+            self.attached_children
+                .extend(simulation.sync_player_field_deployables(
+                    id,
+                    &confirmed_parents,
+                    body.skin.guid,
+                    tick,
+                ));
         }
         self.queue_projectiles(id, deliveries)?;
         Ok((!pulses.is_empty()).then_some((id, pulses)))

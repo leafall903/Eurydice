@@ -489,13 +489,16 @@ impl RoomSimulation {
         Some((pulses, expired_tokens))
     }
 
+    /// Open the field entity of each newly confirmed canister. Returns the new
+    /// `(field, canister)` pairs: canister IDs exist only on the owner's connection.
     pub fn sync_player_field_deployables(
         &mut self,
         owner: BodyId,
         confirmed_parents: &[(ProjectileToken, u32)],
         skin_guid: u64,
         tick: u32,
-    ) {
+    ) -> Vec<(u32, u32)> {
+        let mut opened = Vec::new();
         let Some((team, to_spawn)) = self.player_body(owner).map(|state| {
             let mut to_spawn = Vec::new();
             for (token, field) in &state.fields {
@@ -509,32 +512,33 @@ impl RoomSimulation {
                             .iter()
                             .any(|&(p, _)| p == parent_wire)
                     {
-                        to_spawn.push((*token, parent_wire, field.definition, field.centre()));
+                        to_spawn.push((*token, parent_wire, field.definition, field.origin()));
                     }
                 }
             }
             (state.team, to_spawn)
         }) else {
-            return;
+            return opened;
         };
-        for (token, parent_wire, definition, centre) in to_spawn {
-            let Some(dep_wire) = self.spawn_attached_deployable(
+        for (token, parent_wire, definition, origin) in to_spawn {
+            let Some(dep_wire) = self.spawn_field_deployable(
                 owner.entity,
                 team,
                 definition,
-                parent_wire,
                 skin_guid,
-                centre,
+                origin,
                 tick,
             ) else {
                 continue;
             };
+            opened.push((dep_wire, parent_wire));
             if let Some(state) = self.player_body_mut(owner) {
                 if let Some((_, field)) = state.fields.iter_mut().find(|(t, _)| *t == token) {
                     field.spawned_deployables.push((parent_wire, dep_wire));
                 }
             }
         }
+        opened
     }
 
     pub fn next_player_generation(&self, owner: u32, floor: u64) -> io::Result<u64> {

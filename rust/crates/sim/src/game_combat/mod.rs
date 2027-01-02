@@ -163,7 +163,7 @@ pub struct PosedBioticField {
 }
 
 pub struct BioticField {
-    centre: Vec3,
+    origin: Vec3,
     pub canister: u64,
     pub definition: u64,
     clock: Option<(u32, u32)>,
@@ -194,9 +194,9 @@ impl HealingPulse {
 impl BioticField {
     pub const BOUND: u32 = FIELD_DELAY + FIELD_TICKS;
 
-    pub fn new([x, y, z]: Vec3) -> Self {
+    pub fn new(origin: Vec3) -> Self {
         Self {
-            centre: [x, y + 1.0, z],
+            origin,
             canister: BIOTIC_CANISTER,
             definition: BIOTIC_FIELD_ENTITY,
             clock: None,
@@ -204,9 +204,9 @@ impl BioticField {
         }
     }
 
-    pub fn with_entities([x, y, z]: Vec3, canister: u64, definition: u64) -> Self {
+    pub fn with_entities(origin: Vec3, canister: u64, definition: u64) -> Self {
         Self {
-            centre: [x, y + 1.0, z],
+            origin,
             canister,
             definition,
             clock: None,
@@ -214,8 +214,15 @@ impl BioticField {
         }
     }
 
+    /// Where the field entity stands.
+    pub fn origin(&self) -> Vec3 {
+        self.origin
+    }
+
+    /// Where the field heals from, one unit above its entity.
     pub fn centre(&self) -> Vec3 {
-        self.centre
+        let [x, y, z] = self.origin;
+        [x, y + 1.0, z]
     }
 
     pub fn presentation(&self, tick: u32) -> Option<bool> {
@@ -225,6 +232,7 @@ impl BioticField {
     }
 
     pub fn advance(&mut self, tick: u32) -> (Option<HealingPulse>, bool) {
+        let centre = self.centre();
         let (start, last) = self.clock.get_or_insert_with(|| {
             let start = tick.saturating_add(FIELD_DELAY);
             (start, start)
@@ -234,7 +242,7 @@ impl BioticField {
         let steps = through.saturating_sub(*last);
         *last = through.max(*last);
         let pulse = (steps != 0).then_some(HealingPulse {
-            centre: self.centre,
+            centre,
             amount: HEAL_PER_TICK * f64::from(steps),
         });
         (pulse, tick >= end)

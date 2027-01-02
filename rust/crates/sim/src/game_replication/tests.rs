@@ -1173,6 +1173,7 @@ fn fixture_projectile_flight(
 
 mod client_view_shadow;
 mod elimination_and_score;
+mod field_deployable_parent;
 mod hero_selection;
 mod match_flow;
 mod objective_replication;

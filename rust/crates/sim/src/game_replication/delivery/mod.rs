@@ -644,8 +644,12 @@ impl WorldDelivery {
             return;
         }
         self.projectile_references.remap_create_update(&mut update);
-        if let Some(Operation::Create(create)) = &update.operation {
-            if let Some(parent) = create.movement_parent {
+        if let Some(Operation::Create(create)) = &mut update.operation {
+            if let Some(&canister) = self.attached_children.get(&update.entity) {
+                // This connection predicted the canister, so its field follows
+                // that entity instead of the shared world placement.
+                create.follow_parent(canister);
+            } else if let Some(parent) = create.movement_parent {
                 self.attached_children.insert(update.entity, parent);
             }
         }

@@ -955,22 +955,53 @@ impl RoomSimulation {
         self.events_mut().created.push(update);
     }
 
-    /// Spawn a scripted deployable attached as a movement child of an existing
-    /// confirmed entity (for example, a Biotic Field visual entity attached to
-    /// its confirmed canister projectile), running on the single `RoomScriptWorld`.
+    /// Spawn the scripted entity of a player field (for example, a Biotic Field)
+    /// on the single `RoomScriptWorld`. The published create is the one every
+    /// observer can resolve, placed in the world. The shooter's connection turns
+    /// it into a child of its own confirmed canister in `WorldDelivery::create_bot`.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn spawn_attached_deployable(
+    pub(crate) fn spawn_field_deployable(
         &mut self,
         owner: u32,
         team: u8,
         definition: u64,
-        parent_wire: u32,
         skin_guid: u64,
         position: Vec3,
         tick: u32,
     ) -> Option<u32> {
         let (graphs, mode) = self.deployable_graphs()?;
         let entity = next_deployable_wire_id();
+        let create_flags = resolve_entity_create_components(Some(&graphs), definition);
+        // A field holds no health, so only its team filter and its pet master
+        // are mirrored. The client colours the field from the team.
+        let create_components = resolve_entity_mirror_components(Some(&graphs), definition, false);
+        let pet_owner = create_flags
+            .has_pet
+            .then(|| {
+                let player = self.actors_index().players_by_wire.get(&owner)?;
+                let state = self.world.get::<super::PlayerBodyState>(*player)?;
+                Some(state.owner)
+            })
+            .flatten();
+        let mut update = entity_create_update_ext(
+            entity,
+            team,
+            0,
+            definition,
+            None,
+            position,
+            0,
+            None,
+            None,
+            create_components,
+            pet_owner,
+            true,
+        )?;
+        if let Some(Operation::Create(create)) = &mut update.operation {
+            if skin_guid != 0 && create_flags.has_skin_override {
+                create.skin.guid = skin_guid;
+            }
+        }
         let ecs_entity = self.world.spawn_empty().id();
         let spatial_frame = self
             .spatial()
@@ -994,25 +1025,9 @@ impl RoomSimulation {
                 None,
             )
             .unwrap_or_else(|error| {
-                self.record_diagnostic(format!("attached actor {entity} startup: {error}"));
+                self.record_diagnostic(format!("field actor {entity} startup: {error}"));
                 None
             });
-        let create_flags = resolve_entity_create_components(Some(&graphs), definition);
-        let mut create = Create::new(definition, Vec::new());
-        if skin_guid != 0 && create_flags.has_skin_override {
-            create.skin.guid = skin_guid;
-        }
-        create.movement_parent = Some(parent_wire);
-        create.movement = Some(Movement {
-            flags: crate::world::KEEP_MOVEMENT_ROTATION,
-            ..Movement::default()
-        });
-        create.frame_lead = Some(0);
-        let update = EntityUpdate {
-            entity,
-            operation: Some(Operation::Create(Box::new(create))),
-            ..EntityUpdate::default()
-        };
         self.insert_deployable_entity(
             entity,
             RoomDeployable {
@@ -1023,8 +1038,8 @@ impl RoomSimulation {
                 position,
                 yaw: 0,
                 vitals: None,
-                create_components: (false, false),
-                pet_owner: None,
+                create_components,
+                pet_owner,
                 with_create_movement: true,
                 proximity: None,
                 spawned_tick: tick,

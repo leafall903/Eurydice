@@ -692,9 +692,14 @@ impl GraphStore {
 
     /// Whether the retail client builds `definition` with movement component `28`.
     /// Definitions without a recorded component list return `true` (OpenWatch `clientcomp.HasMovement`).
+    /// Follows the live create's rule: the class table lists `STU_50BA775C` only by its readable
+    /// name, `STUSimpleMovementComponent`, so the table alone misses it.
     pub fn entity_has_movement(&self, definition: u64) -> bool {
         match self.entity_component_classes(definition) {
-            Some(classes) => crate::clientcomp::has_movement(classes),
+            Some(classes) => {
+                EntityCreateComponents::from_component_names(classes.iter().map(String::as_str))
+                    .requires_create_movement()
+            }
             None => true,
         }
     }

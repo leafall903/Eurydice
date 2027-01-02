@@ -293,11 +293,10 @@ mod capability_tests {
         .expect("spawn owner body");
         sim.prepare_spatial_frame(100).expect("spatial frame");
         let wire = sim
-            .spawn_attached_deployable(
+            .spawn_field_deployable(
                 owner.entity,
                 0,
                 crate::game_combat::BIOTIC_FIELD_ENTITY,
-                0xa000_0101,
                 0,
                 [0.0, 1.0, 0.0],
                 100,

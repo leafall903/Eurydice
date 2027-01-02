@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "case_id": "field-deployable-viewer-parent.synthetic.v1",
+  "evidence": "synthetic-rust",
+  "source": {
+    "basis": "A confirmed canister identity belongs to the shooter's connection. The shooter's field create is a movement child of that canister. Every other observer receives the same field without a parent, with its transform and its movement block at the position the shot was placed from. The healing centre stays one unit above that position. An entity that holds a target tag component and a pet component sends its team filter and its master, the shooter's player entity, to every viewer."
+  },
+  "input": {
+    "spawn_tick": 100,
+    "shot_frame": 101,
+    "confirm_tick": 133,
+    "open_tick": 145,
+    "feet": [4, 2, -3],
+    "team": 1
+  },
+  "expected": {
+    "observer_position": [4, 2, -3],
+    "healing_centre": [4, 3, -3],
+    "component_indices": [26, 72]
+  }
+}

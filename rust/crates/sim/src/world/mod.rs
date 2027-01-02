@@ -605,6 +605,18 @@ impl Create {
             scale: None,
         }
     }
+
+    /// Place the entity at its parent's origin, keeping its own rotation.
+    pub fn follow_parent(&mut self, parent: u32) {
+        self.movement_parent = Some(parent);
+        self.position = [0.0; 3];
+        self.rotation = [0.0, 0.0, 0.0, 1.0];
+        self.movement = Some(Movement {
+            flags: KEEP_MOVEMENT_ROTATION,
+            ..Movement::default()
+        });
+        self.frame_lead = Some(0);
+    }
 }
 
 /// Create a definition-based entity. The origin is its bit offset in the payload.
