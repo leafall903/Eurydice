@@ -37,6 +37,12 @@ pub trait WorldEntities {
         None
     }
 
+    /// Team-mates of `subject` that hear room messages. None means the host
+    /// cannot resolve the query.
+    fn message_allies(&self, _site: Site, _subject: u32) -> Option<Vec<u32>> {
+        None
+    }
+
     fn entity_hero(&self, _site: Site, _entity: u32) -> Option<u64> {
         None
     }

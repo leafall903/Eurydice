@@ -937,6 +937,11 @@ impl Context for InstanceContext<'_> {
         }
     }
 
+    fn message_allies(&mut self, subject: u32) -> Option<Vec<u32>> {
+        self.read_native = true;
+        self.world.entities()?.message_allies(self.site, subject)
+    }
+
     fn entity_hero(&mut self, entity: u32) -> Option<u64> {
         self.read_native = true;
         {

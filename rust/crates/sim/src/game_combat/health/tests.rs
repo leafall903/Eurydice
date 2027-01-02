@@ -940,3 +940,101 @@ fn heal_settlement_emits_confirm_and_event_only_when_effective_heal_positive() {
     room.deliver_applied_heal_with_tags(healer, target, -5.0, &[]);
     assert!(room.take_player_cues().is_empty());
 }
+
+#[test]
+#[ignore = "tier:t3a-runtime: requires tagged 104319 Practice Range graphs"]
+fn prepared_final_blow_keeps_the_killer_script_running_through_its_follow_up() {
+    use crate::{
+        commands::Command,
+        game_clock::FIRST_TICK,
+        game_combat::{PlayerBodyState, script_eye_position},
+        game_content::GameMap,
+        game_heroes::SOLDIER,
+        game_instance::RETAIL_QUANTA,
+        game_replication::{BodyId, BodyStep},
+        match_scene::team_bit,
+        script_player::OwnerBodySpawn,
+    };
+    const KILL_FRAME: u32 = FIRST_TICK + 10;
+
+    let assets = crate::test_support::runtime::shared_runtime_104319().scene_assets();
+    let mut scene = assets.prepare(GameMap::practice_range()).unwrap();
+    let hero = assets.heroes().get(SOLDIER).unwrap();
+    let mut mover = scene.player_spawn_mover(hero.body, 0).unwrap();
+    let owner = 0xa000_0100;
+    let id = BodyId {
+        entity: owner + 1,
+        generation: 1,
+    };
+    let spawn = OwnerBodySpawn {
+        slot: 0,
+        controller: owner,
+        entity: id.entity,
+        body_filter: team_bit(0).unwrap(),
+        frame: FIRST_TICK,
+        pose: mover.pose(),
+        eye_position: script_eye_position(hero.guid, &mover),
+        skin: 0,
+        quanta: RETAIL_QUANTA,
+    };
+    let mut runtime = scene.owner_body_runtime(hero, spawn).unwrap().unwrap();
+    let source_pose = scene.player_spawn_mover(hero.body, 0).unwrap();
+    let room = scene.simulation_mut();
+    room.spawn_player_body(PlayerBodyState::new(
+        id,
+        owner,
+        0,
+        0,
+        hero.guid,
+        source_pose,
+        None,
+        FIRST_TICK,
+        None,
+    ))
+    .unwrap();
+    room.enable_authored_elimination_feedback();
+    let victim = room
+        .bodies()
+        .unwrap()
+        .find(|bot| bot.spawn.team == 1)
+        .unwrap()
+        .entity;
+    let mut reached_allies = false;
+    // The body graph waits one second before it looks around the victim.
+    for frame in FIRST_TICK + 1..KILL_FRAME + 90 {
+        let command = Command {
+            frame,
+            ..Command::default()
+        };
+        mover
+            .step(scene.movement_index(), command, 0.016, |_, _| {})
+            .unwrap();
+        let room = scene.simulation_mut();
+        if frame == KILL_FRAME {
+            room.kill_bot_for_test(victim, frame, Duration::ZERO);
+        }
+        room.prepare_spatial_frame(frame).unwrap();
+        let sample = Arc::clone(&room.spatial().spatial_frame.as_ref().unwrap().1);
+        runtime.set_spatial_frame(Arc::clone(&sample));
+        if frame == KILL_FRAME {
+            let target = room.authored_elimination_target(victim).unwrap();
+            let heard = runtime
+                .receive_authored_elimination_feedback(target.into())
+                .unwrap();
+            assert!(heard > 0, "no listener heard the final blow");
+        } else if frame > KILL_FRAME {
+            reached_allies |= !sample.message_allies(victim).is_empty();
+        }
+        runtime
+            .advance(command, &mover, BodyStep::Posed)
+            .unwrap_or_else(|err| panic!("frame {frame}: {err}"));
+        let source = room.sample_health_body(id.entity).unwrap();
+        for request in runtime.take_script_requests() {
+            room.settle_script_request(request, source, frame, Duration::ZERO)
+                .unwrap();
+        }
+        let diagnostics = &runtime.snapshot().unwrap().diagnostics;
+        assert!(diagnostics.is_empty(), "frame {frame}: {diagnostics:?}");
+    }
+    assert!(reached_allies, "the victim had no team-mate to notify");
+}

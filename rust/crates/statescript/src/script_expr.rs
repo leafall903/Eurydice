@@ -299,6 +299,13 @@ pub trait Context {
     fn entity_team(&mut self, _entity: u32) -> Option<i8> {
         None
     }
+
+    /// Team-mates of another body that hear room messages. None means the
+    /// host cannot resolve the query.
+    fn message_allies(&mut self, _subject: u32) -> Option<Vec<u32>> {
+        None
+    }
+
     fn variable(&mut self, _variable: Variable) -> Value {
         Value::Null
     }

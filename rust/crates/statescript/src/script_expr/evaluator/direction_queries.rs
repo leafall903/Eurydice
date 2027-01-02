@@ -75,6 +75,22 @@ impl Evaluator {
                     _ => return Err(EvalError::UnsupportedConfig(class.into())),
                 }
             }
+            classes::NATIVE_ACTOR_GROUNDED if foreign_selector_subject(config).is_some() => {
+                if let Some(value) = context.native(config) {
+                    return Ok(value);
+                }
+                let subject = foreign_selector_subject(config).expect("checked by the guard");
+                let subject = self.config(subject, context, nested)?;
+                let entity = match first_scalar(&subject) {
+                    Some(Value::Entity(entity)) if valid_entity(*entity) => *entity,
+                    None | Some(Value::Entity(0) | Value::Null) => return Ok(Value::Null),
+                    _ => return Err(EvalError::UnsupportedConfig(class.into())),
+                };
+                let allies = context
+                    .message_allies(entity)
+                    .ok_or_else(|| EvalError::UnsupportedConfig(class.into()))?;
+                Value::Array(allies.into_iter().map(Value::Entity).collect())
+            }
             classes::NATIVE_ENTITY_DISTANCE if native_shape(config, class, Some("m_entity")) => {
                 let entity = self.config(child(config, "m_entity"), context, nested)?;
                 let Some(Value::Entity(entity)) = first_scalar(&entity) else {

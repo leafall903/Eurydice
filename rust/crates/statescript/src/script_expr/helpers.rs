@@ -82,6 +82,39 @@ pub fn is_zeroed_owner_selector(config: &Json) -> bool {
     }) && owners == 1
 }
 
+/// The entity operand of a selector that names another body and otherwise
+/// holds only zero literals. The owner's own form stays with the host.
+pub(crate) fn foreign_selector_subject(config: &Json) -> Option<&Json> {
+    use crate::schema::{classes, fields};
+    let zero = |name: &str, class: &str| {
+        let operand = child(config, name);
+        native_shape(operand, class, Some("m_value")) && operand["m_value"].as_f64() == Some(0.0)
+    };
+    let subject = child(config, fields::EXPRESSION_VALUE_PARAM);
+    (class(config) == Some(classes::NATIVE_ACTOR_GROUNDED)
+        && native_fields(
+            config,
+            &[
+                fields::EXPRESSION_VALUE_PARAM,
+                fields::NATIVE_OPERAND_A,
+                fields::NATIVE_OPERAND_B,
+                fields::NATIVE_OPERAND_C,
+                fields::NATIVE_OPERAND_D,
+            ],
+        )
+        && zero(fields::NATIVE_OPERAND_A, "STUConfigVarFloat")
+        && [
+            fields::NATIVE_OPERAND_B,
+            fields::NATIVE_OPERAND_C,
+            fields::NATIVE_OPERAND_D,
+        ]
+        .into_iter()
+        .all(|name| zero(name, "STUConfigVarBool"))
+        && !subject.is_null()
+        && !native_shape(subject, classes::TARGET_ARRAY_FILTER, None))
+    .then_some(subject)
+}
+
 pub(crate) fn native_entity_operand<'a>(config: &'a Json, expected: &str) -> Option<&'a Json> {
     config
         .get("m_entity")

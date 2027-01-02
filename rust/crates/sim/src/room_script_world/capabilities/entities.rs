@@ -89,6 +89,14 @@ impl WorldEntities for RoomScriptWorld<'_> {
         self.ecs_entity_team(site, entity)
     }
 
+    fn message_allies(&self, _site: Site, subject: u32) -> Option<Vec<u32>> {
+        // Like the owner's own selector: without a room sample nobody is in reach.
+        Some(
+            self.spatial_frame()
+                .map_or_else(Vec::new, |frame| frame.message_allies(subject)),
+        )
+    }
+
     fn entity_hero(&self, site: Site, entity: u32) -> Option<u64> {
         self.ecs_entity_hero(site, entity)
     }

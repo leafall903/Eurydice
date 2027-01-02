@@ -1,4 +1,7 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use super::*;
 use crate::game_combat::tests::fixture_ground;
@@ -149,6 +152,46 @@ fn room_cues_reach_only_selected_live_player_generations() {
         2,
     );
     assert!(room.take_player_cues().is_empty());
+}
+
+#[test]
+fn message_allies_follow_the_subject_team_even_after_its_death() {
+    use crate::script_expr::RoomEntityFacts;
+    const VICTIM: u32 = 0xc000_0001;
+    const LISTENING_MATE: u32 = 0xc000_0002;
+    const SILENT_MATE: u32 = 0xc000_0003;
+    const KILLER: u32 = 0xa000_0101;
+
+    let mut frame = request_frame(&[
+        (VICTIM, true, true),
+        (LISTENING_MATE, true, true),
+        (SILENT_MATE, true, false),
+        (KILLER, true, true),
+    ]);
+    for candidate in &mut frame.candidates {
+        candidate.team = Some(u8::from(candidate.entity != KILLER));
+    }
+    assert_eq!(frame.message_allies(VICTIM), [LISTENING_MATE]);
+    assert!(frame.message_allies(KILLER).is_empty());
+
+    // A dead body leaves the candidates but keeps its team in the facts.
+    frame.candidates.retain(|body| body.entity != VICTIM);
+    assert!(frame.message_allies(VICTIM).is_empty());
+    let facts = |team| {
+        BTreeMap::from([(
+            VICTIM,
+            RoomEntityFacts {
+                team,
+                alive: false,
+                tags: Default::default(),
+            },
+        )])
+    };
+    frame.entity_facts = Some(facts(Some(1)));
+    assert_eq!(frame.message_allies(VICTIM), [LISTENING_MATE]);
+    // Independent participants have no team-mates.
+    frame.entity_facts = Some(facts(None));
+    assert!(frame.message_allies(VICTIM).is_empty());
 }
 
 pub(in crate::game_combat) fn request_frame(bodies: &[(u32, bool, bool)]) -> RoomSpatialFrame {

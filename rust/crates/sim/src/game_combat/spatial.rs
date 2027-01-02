@@ -577,6 +577,32 @@ impl RoomSpatialFrame {
         Some(matches.into_iter().map(|(_, _, entity)| entity).collect())
     }
 
+    /// Team-mates of `subject` that hear room messages, whether or not
+    /// `subject` itself is still alive.
+    pub(crate) fn message_allies(&self, subject: u32) -> Vec<u32> {
+        let team = self
+            .entity_facts()
+            .and_then(|facts| facts.get(&subject)?.team)
+            .or_else(|| {
+                self.candidates
+                    .iter()
+                    .find(|candidate| candidate.entity == subject)?
+                    .team
+            });
+        let Some(team) = team else {
+            return Vec::new();
+        };
+        self.candidates
+            .iter()
+            .filter(|candidate| {
+                candidate.entity != subject
+                    && candidate.team == Some(team)
+                    && self.accepts_room_messages(candidate.entity)
+            })
+            .map(|candidate| candidate.entity)
+            .collect()
+    }
+
     pub(crate) fn accepts_room_messages(&self, entity: u32) -> bool {
         self.script_targets
             .get(&entity)

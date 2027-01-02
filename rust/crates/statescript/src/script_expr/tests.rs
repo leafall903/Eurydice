@@ -526,6 +526,59 @@ fn entity_team_returns_no_team_for_an_unset_target() {
 }
 
 #[test]
+fn foreign_selector_asks_the_host_for_the_allies_of_the_named_body() {
+    const SUBJECT: u32 = 0xc000_0001;
+    struct Room {
+        subject: Value,
+        allies: Option<Vec<u32>>,
+    }
+    impl Context for Room {
+        fn variable(&mut self, _: Variable) -> Value {
+            self.subject.clone()
+        }
+        fn message_allies(&mut self, subject: u32) -> Option<Vec<u32>> {
+            assert_eq!(subject, SUBJECT);
+            self.allies.clone()
+        }
+    }
+    let flag = |value| json!({"$":"STUConfigVarBool","m_EE729DCB":0,"m_value":value});
+    let selector = json!({
+        "$":"STU_ED45C5E8","m_EE729DCB":0,
+        "m_B2ABF4FF":{"$":"STUConfigVarDynamic","m_60DB8F99":0,"m_EE729DCB":0,"m_identifier":393},
+        "m_2BA6230F":{"$":"STUConfigVarFloat","m_EE729DCB":0,"m_value":0.0},
+        "m_5912C8DF":flag(0),"m_5A72EEF5":flag(0),"m_C9E6F46B":flag(0)
+    });
+    let unsupported = Err(EvalError::UnsupportedConfig("STU_ED45C5E8".into()));
+    let mut room = Room {
+        subject: Value::Entity(SUBJECT),
+        allies: Some(vec![7, 9]),
+    };
+    assert_eq!(
+        evaluate(&selector, &mut room),
+        Ok(Value::Array(vec![Value::Entity(7), Value::Entity(9)]))
+    );
+    for (field, value) in [
+        ("m_5A72EEF5", flag(1)),
+        (
+            "m_2BA6230F",
+            json!({"$":"STUConfigVarFloat","m_EE729DCB":0,"m_value":2.5}),
+        ),
+        ("m_B2ABF4FF", json!({"$":"STU_B5A0CAF0","m_EE729DCB":0})),
+        ("m_extra", flag(0)),
+    ] {
+        let mut variant = selector.clone();
+        variant[field] = value;
+        assert_eq!(evaluate(&variant, &mut room), unsupported, "{field}");
+    }
+    room.allies = None;
+    assert_eq!(evaluate(&selector, &mut room), unsupported);
+    for unset in [Value::Null, Value::Entity(0)] {
+        room.subject = unset;
+        assert_eq!(evaluate(&selector, &mut room), Ok(Value::Null));
+    }
+}
+
+#[test]
 fn transform_heading_matches_reference_axes_and_rejects_unknown_transforms() {
     struct Transform(Option<[f64; 3]>);
     impl Context for Transform {
