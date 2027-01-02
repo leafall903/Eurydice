@@ -328,3 +328,47 @@ fn runaway_loop_terminates_at_retail_action_budget() {
         "expected retail budget > 2048 and <= 10000, got {iterations}"
     );
 }
+
+#[test]
+fn text_and_slice_fixture_matches() {
+    let raw = include_str!("../../../../fixtures/behavior/workshop-text-values-v1.json");
+    let mut checked = 0;
+    for line in raw.lines().filter(|line| line.starts_with("    [\"")) {
+        let case = line.trim().trim_end_matches(',');
+        let case = case.strip_prefix("[\"").and_then(|c| c.strip_suffix("\"]"));
+        let mut parts = case.expect("one case per line").split("\", \"");
+        let (Some(expr), Some(kind), Some(expected), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            panic!("expected three texts: {line}");
+        };
+        let expr = expr.replace("\\\"", "\"");
+        let vm = run(&format!(
+            "rule(\"r\") {{ event {{ Ongoing - Global; }} actions {{ Set Global Variable(A, {expr}); }} }}"
+        ));
+        let value = vm.global_var("A").expect("value is set");
+        let actual = match value {
+            WorkshopValue::Number(_) => "Number",
+            WorkshopValue::Bool(_) => "Bool",
+            WorkshopValue::String(_) => "String",
+            other => panic!("{expr}: unexpected {other:?}"),
+        };
+        assert_eq!(
+            (actual, value.as_display_string().as_str()),
+            (kind, expected),
+            "{expr}"
+        );
+        checked += 1;
+    }
+    assert_eq!(checked, 27, "every case runs");
+}
+
+#[test]
+fn string_replace_stops_at_the_text_limit() {
+    let long = "a".repeat(3000);
+    let vm = run(&format!(
+        "rule(\"r\") {{ event {{ Ongoing - Global; }} actions {{ Set Global Variable(A, String Replace(Custom String(\"{long}\"), Custom String(\"a\"), Custom String(\"bc\"))); }} }}"
+    ));
+    let text = vm.global_var("A").map(WorkshopValue::as_display_string);
+    assert_eq!(text, Some("bc".repeat(2048)));
+}

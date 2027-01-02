@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Workshop scripts can now use `String Length`, `String Contains`, `String Slice`, `String Replace`, `Char In String`, `Index Of String Char` and `Array Slice`.
 - Career reports now separate rejoined participants from their earlier intervals in the same match.
 - Career reports now retain the last 32 successful participation keys across restarts and support retrying failed writes.
 

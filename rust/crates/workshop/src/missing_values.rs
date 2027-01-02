@@ -1,8 +1,11 @@
 //! Implementations for Workshop values added after the core evaluator.
 
+use std::ops::Range;
+
 use crate::{
     ast::WorkshopExpr,
     parser::expr_as_label,
+    values::{MAX_STRING_BYTES, cut_to_bytes},
     vm::{EvalContext, MAX_ARRAY_LEN, WorkshopValue, WorkshopVm},
     world::WorkshopSightBarriers,
 };
@@ -199,6 +202,16 @@ impl WorkshopVm {
                         .collect()
                 })
             }
+            "string length"
+            | "string contains"
+            | "string slice"
+            | "string replace"
+            | "char in string"
+            | "index of string char"
+            | "array slice" => {
+                let values: Vec<_> = args.iter().map(|arg| self.eval_expr(arg, ctx)).collect();
+                text_or_slice(name, &values)
+            }
             "event was critical hit" => WorkshopValue::Bool(ctx.critical),
             _ => WorkshopValue::Null,
         }
@@ -221,6 +234,73 @@ pub(crate) fn pack_rgba(r: f64, g: f64, b: f64, a: f64) -> u32 {
 pub(crate) fn format_rgba(packed: u32) -> String {
     let [r, g, b, a] = packed.to_le_bytes();
     format!("({r}, {g}, {b}, {a})")
+}
+
+/// Text values and `Array Slice`. Positions count letters, not bytes.
+fn text_or_slice(name: &str, values: &[WorkshopValue]) -> WorkshopValue {
+    let text = WorkshopValue::as_display_string;
+    match (name, values) {
+        ("string length", [value]) => WorkshopValue::Number(match value {
+            WorkshopValue::String(s) => s.chars().count() as f64,
+            _ => 0.0,
+        }),
+        ("string contains", [s, part]) => WorkshopValue::Bool(text(s).contains(&text(part))),
+        ("string slice", [s, start, count]) => {
+            let s = text(s);
+            let range = slice_range(start, count, s.chars().count());
+            WorkshopValue::String(s.chars().skip(range.start).take(range.len()).collect())
+        }
+        ("string replace", [s, from, to]) => {
+            WorkshopValue::String(replace_bounded(&text(s), &text(from), &text(to)))
+        }
+        ("char in string", [s, index]) => {
+            let index = index.as_f64();
+            let letter = (index >= 0.0)
+                .then(|| text(s).chars().nth(index as usize))
+                .flatten();
+            WorkshopValue::String(letter.map(String::from).unwrap_or_default())
+        }
+        ("index of string char", [s, letter]) => {
+            let found = text(letter)
+                .chars()
+                .next()
+                .and_then(|letter| text(s).chars().position(|c| c == letter));
+            WorkshopValue::Number(found.map_or(-1.0, |at| at as f64))
+        }
+        ("array slice", [array, start, count]) => {
+            let items = array.as_array();
+            let range = slice_range(start, count, items.len());
+            WorkshopValue::Array(items[range].to_vec())
+        }
+        _ => WorkshopValue::Null,
+    }
+}
+
+/// The part of `start..start + count` that lies inside `len` items.
+fn slice_range(start: &WorkshopValue, count: &WorkshopValue, len: usize) -> Range<usize> {
+    let (start, count) = (start.as_f64() as i64, count.as_f64() as i64);
+    let inside = |at: i64| usize::try_from(at).unwrap_or(0).min(len);
+    let from = inside(start);
+    from..inside(start.saturating_add(count)).max(from)
+}
+
+/// Replace every `from`, stopping at the text limit instead of building the whole result first.
+fn replace_bounded(s: &str, from: &str, to: &str) -> String {
+    if from.is_empty() {
+        return s.to_owned();
+    }
+    let mut out = String::new();
+    for (index, part) in s.split(from).enumerate() {
+        if index > 0 {
+            out.push_str(to);
+        }
+        out.push_str(part);
+        if out.len() > MAX_STRING_BYTES {
+            cut_to_bytes(&mut out, MAX_STRING_BYTES);
+            break;
+        }
+    }
+    out
 }
 
 /// The game's default key; the server does not see the player's own bindings.
