@@ -327,11 +327,11 @@ fn read_movement_pose(r: &mut BitReader<'_>, flags: u32) -> ReceivedMovement {
     delta(r, &[4, 10]);
     assert!(!r.bit().unwrap()); // movement event
     delta(r, &[8, 10, 24]);
-    assert!(
-        !r.bit().unwrap(),
-        "this receiver currently supports native default slot12 only"
-    );
-    let speed_scale = 1.0;
+    let speed_scale = if r.bit().unwrap() {
+        r.f32().unwrap()
+    } else {
+        1.0
+    };
     let historical_input = r.bit().unwrap();
     let input_frame = historical_input.then(|| {
         if r.bit().unwrap() {
